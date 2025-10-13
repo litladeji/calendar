@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Schedule Optimizer</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2.5em;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 1.1em;
+        }
+
+        .instructions {
+            background: #f0f4ff;
+            border: 2px solid #667eea;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+
+        .instructions h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.5em;
+        }
+
+        .instructions ol {
+            margin-left: 20px;
+            line-height: 1.8;
+        }
+
+        .instructions li {
+            margin-bottom: 10px;
+        }
+
+        .instructions strong {
+            color: #667eea;
+        }
+
+        .template-section {
+            background: #fff9e6;
+            border: 2px solid #ffc107;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .template-section h3 {
+            color: #ff9800;
+            margin-bottom: 10px;
+        }
+
+        .download-btn {
+            background: linear-gradient(135deg, #ffc107 0%, #ff9800 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.1em;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        .download-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 152, 0, 0.4);
+        }
+
+        .column-guide {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            text-align: left;
+        }
+
+        .column-guide h4 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .column-guide ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .column-guide li {
+            padding: 8px 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+        .column-guide code {
+            background: #f5f5f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: monospace;
+        }
+        
+        .controls {
+            background: #f8f9fa;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            border: 2px solid #e9ecef;
+        }
+        
+        .control-row {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        
+        label {
+            font-weight: 600;
+            color: #333;
+            font-size: 1.05em;
+        }
+        
+        input[type="file"] {
+            padding: 10px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            flex: 1;
+            min-width: 250px;
+        }
+        
+        input[type="number"] {
+            padding: 12px;
+            border: 2px solid #667eea;
+            border-radius: 8px;
+            font-size: 1.1em;
+            width: 120px;
+            text-align: center;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1.05em;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            flex: 1;
+            min-width: 150px;
+        }
+        
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+        
+        .stat-value {
+            font-size: 2em;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+        
+        .schedule-container {
+            margin-top: 30px;
+        }
+        
+        .schedule-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .schedule-title {
+            font-size: 1.5em;
+            color: #667eea;
+            font-weight: bold;
+        }
+        
+        .schedule-info {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        
+        .info-badge {
+            background: white;
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: 2px solid #667eea;
+            font-weight: 600;
+        }
+        
+        #calendar {
+            margin-top: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .course-list {
+            margin-top: 20px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        
+        .course-list h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+        
+        .course-item {
+            background: white;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .course-name {
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .course-details {
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 3px;
+        }
+        
+        .course-credits {
+            background: #667eea;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        
+        .error {
+            background: #fee;
+            border: 2px solid #fcc;
+            color: #c33;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            animation: shake 0.5s;
+        }
+        
+        .success {
+            background: #efe;
+            border: 2px solid #cfc;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .warning {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            color: #856404;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+        
+        .fc-event {
+            cursor: pointer;
+            border: none !important;
+            padding: 5px !important;
+        }
+        
+        .fc-daygrid-day-number {
+            font-size: 1.1em;
+            font-weight: 600;
+        }
+
+        .toggle-instructions {
+            background: none;
+            color: #667eea;
+            text-decoration: underline;
+            padding: 5px 10px;
+            font-size: 0.95em;
+            margin-bottom: 15px;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 15px;
+            }
+            h1 {
+                font-size: 1.8em;
+            }
+            .control-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .schedule-header {
+                flex-direction: column;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 Course Schedule Optimizer</h1>
+        <p class="subtitle">Generate optimal course schedules with zero conflicts</p>
+
+        <div class="template-section">
+            <h3>📥 Download Template File</h3>
+            <p>Start by downloading the Excel template below. Fill it with your available courses.</p>
+            <button class="download-btn" onclick="downloadTemplate()">⬇️ Download Template (CSV & XLSX)</button>
+            
+            <div class="column-guide">
+                <h4>Required Columns (must be exact):</h4>
+                <ul>
+                    <li><strong>CRN</strong>: Course number (e.g., 21167)</li>
+                    <li><strong>Course Title</strong>: Name of course (e.g., Electrical Circuits)</li>
+                    <li><strong>Days</strong>: Use M, T, W, R, F (e.g., MWF or TR)</li>
+                    <li><strong>Time</strong>: Format: 09:00 am-10:15 am or 09:00-10:15 (use TBA if unknown)</li>
+                    <li><strong>Location</strong>: Room number (e.g., JH 130)</li>
+                    <li><strong>Credits</strong>: Credit hours (e.g., 3)</li>
+                    <li><strong>Required Lab CRN</strong>: Lab's CRN if needed (leave empty if no lab)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="instructions">
+            <h2>📖 How to Use This Tool</h2>
+            <button class="toggle-instructions" onclick="toggleInstructions()">Hide Instructions</button>
+            <ol id="instructionList">
+                <li><strong>Download the template</strong> above and open it in Excel</li>
+                <li><strong>Fill in your courses</strong> - add all courses you're considering (not just ones you'll take)</li>
+                <li><strong>Use correct day codes:</strong> M=Monday, T=Tuesday, W=Wednesday, R=Thursday, F=Friday</li>
+                <li><strong>Time format:</strong> Use "09:00 am-10:15 am" or "09:00-10:15". Use "TBA" if time not announced</li>
+                <li><strong>Link labs to courses:</strong> If a course needs a lab, put the lab's CRN in "Required Lab CRN"</li>
+                <li><strong>Save your file</strong> (Excel or CSV format both work)</li>
+                <li><strong>Upload it below</strong> and set your max credit hours</li>
+                <li><strong>Click Generate</strong> to see a valid schedule with no conflicts!</li>
+                <li><strong>Try different combinations</strong> by clicking "Try Another Combination"</li>
+            </ol>
+        </div>
+        
+        <div class="controls">
+            <div class="control-row">
+                <label>📂 Upload Your Course File (Excel/CSV):</label>
+                <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+            </div>
+            
+            <div class="control-row">
+                <label>🎯 Maximum Credit Hours:</label>
+                <input type="number" id="maxCredits" value="15" min="1" max="30">
+                <button id="generateBtn" disabled>🎲 Generate Schedule</button>
+                <button id="regenerateBtn" disabled>🔄 Try Another Combination</button>
+            </div>
+        </div>
+        
+        <div id="message"></div>
+        
+        <div class="stats" id="stats" style="display: none;">
+            <div class="stat-card">
+                <div class="stat-label">Total Courses Available</div>
+                <div class="stat-value" id="totalCourses">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Current Credits</div>
+                <div class="stat-value" id="currentCredits">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Courses Selected</div>
+                <div class="stat-value" id="coursesSelected">0</div>
+            </div>
+        </div>
+        
+        <div class="schedule-container" id="scheduleContainer" style="display: none;">
+            <div class="schedule-header">
+                <div class="schedule-title">📅 Your Generated Schedule</div>
+                <div class="schedule-info">
+                    <div class="info-badge">🎯 No Conflicts</div>
+                    <div class="info-badge" id="scheduleCredits">0 Credits</div>
+                </div>
+            </div>
+            
+            <div id="calendar"></div>
+            
+            <div class="course-list">
+                <h3>Selected Courses</h3>
+                <div id="courseList"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let coursesData = [];
+        let calendar;
+        let currentSchedule = [];
+        
+        const dayMap = {
+            'M': 1, 'T': 2, 'W': 3, 'R': 4, 'F': 5
+        };
+        
+        const colors = [
+            '#667eea', '#f093fb', '#4facfe', '#fa709a', '#30cfd0',
+            '#a8edea', '#feb47b', '#ff6e7f', '#86a8e7', '#91eae4'
+        ];
+
+        function toggleInstructions() {
+            const list = document.getElementById('instructionList');
+            const btn = document.querySelector('.toggle-instructions');
+            if (list.classList.contains('hidden')) {
+                list.classList.remove('hidden');
+                btn.textContent = 'Hide Instructions';
+            } else {
+                list.classList.add('hidden');
+                btn.textContent = 'Show Instructions';
+            }
+        }
+
+        async function downloadTemplate() {
+            try {
+                const response = await fetch('Template.csv');
+                if (!response.ok) {
+                    throw new Error('Failed to load template file');
+                }
+                const csvText = await response.text();
+
+                // Parse the CSV data
+                const results = Papa.parse(csvText, {
+                    skipEmptyLines: true
+                });
+
+                // Create workbook and worksheet
+                const wb = XLSX.utils.book_new();
+                const ws = XLSX.utils.aoa_to_sheet(results.data);
+
+                // Set column widths for better readability
+                ws['!cols'] = [
+                    {wch: 5},  // Column
+                    {wch: 10}, // CRN
+                    {wch: 5},  // Department Code
+                    {wch: 5},  // Course Number
+                    {wch: 5},  // Section
+                    {wch: 5},  // Type
+                    {wch: 8},  // Credits
+                    {wch: 35}, // Course Title
+                    {wch: 10}, // Days
+                    {wch: 20}, // Time
+                    {wch: 5}, {wch: 5}, {wch: 5}, {wch: 5}, {wch: 5}, 
+                    {wch: 5}, {wch: 5}, {wch: 5}, {wch: 5},
+                    {wch: 25}, // Instructor
+                    {wch: 15}, // Dates
+                    {wch: 15}  // Location
+                ];
+
+                // Add the worksheet to the workbook
+                XLSX.utils.book_append_sheet(wb, ws, 'Course Schedule');
+
+                // Create both CSV and XLSX files
+                // Save as XLSX
+                XLSX.writeFile(wb, 'Template.xlsx');
+
+                // Also provide CSV download option
+                const blob = new Blob([csvText], { type: 'text/csv' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'Template.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(a.href);
+
+                showMessage('Templates downloaded! You can use either the CSV or XLSX version.', 'success');
+            } catch (error) {
+                showMessage('Failed to download template: ' + error.message, 'error');
+            }
+        }
+        
+        document.getElementById('fileInput').addEventListener('change', handleFileUpload);
+        document.getElementById('generateBtn').addEventListener('click', generateSchedule);
+        document.getElementById('regenerateBtn').addEventListener('click', generateSchedule);
+        
+        function handleFileUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            
+            showMessage('Reading file...', 'success');
+            
+            const fileName = file.name.toLowerCase();
+            
+            if (fileName.endsWith('.csv')) {
+                Papa.parse(file, {
+                    header: true,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        processData(results.data);
+                    },
+                    error: function(error) {
+                        showMessage('❌ Error reading CSV: ' + error.message + '. Please check file format.', 'error');
+                    }
+                });
+            } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, {type: 'array'});
+                        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                        const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+                        processData(jsonData);
+                    } catch (error) {
+                        showMessage('❌ Error reading Excel: ' + error.message + '. Make sure file is not corrupted.', 'error');
+                    }
+                };
+                reader.onerror = function() {
+                    showMessage('❌ Could not read file. Please try again.', 'error');
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                showMessage('❌ Unsupported file type. Please upload .xlsx, .xls, or .csv files only.', 'error');
+            }
+        }
+        
+        function processData(data) {
+            if (!data || data.length === 0) {
+                showMessage('❌ File is empty. Please add course data to your file.', 'error');
+                return;
+            }
+
+            const requiredColumns = ['CRN', 'Course Title', 'Days', 'Time', 'Location', 'Credits'];
+            const firstRow = data[0];
+            const missingColumns = [];
+
+            requiredColumns.forEach(col => {
+                const variations = [col, col.toLowerCase(), col.replace(/ /g, '')];
+                const found = variations.some(v => firstRow.hasOwnProperty(v));
+                if (!found) {
+                    missingColumns.push(col);
+                }
+            });
+
+            if (missingColumns.length > 0) {
+                showMessage('❌ Missing required columns: ' + missingColumns.join(', ') + '. Please download the template and use exact column names.', 'error');
+                return;
+            }
+
+            coursesData = data.map(row => {
+                const getCellValue = (variations) => {
+                    for (let v of variations) {
+                        if (row[v] !== undefined && row[v] !== null && row[v] !== '') {
+                            return String(row[v]).trim();
+                        }
+                    }
+                    return '';
+                };
+
+                return {
+                    crn: getCellValue(['CRN', 'crn']),
+                    title: getCellValue(['Course Title', 'course title', 'title', 'CourseTitle']),
+                    days: getCellValue(['Days', 'days', 'Day']).toUpperCase(),
+                    time: getCellValue(['Time', 'time', 'Times']),
+                    location: getCellValue(['Location', 'location', 'Room']),
+                    credits: parseFloat(getCellValue(['Credits', 'credits', 'Credit Hours', 'CH'])) || 0,
+                    requiredLabCRN: getCellValue(['Required Lab CRN', 'required lab crn', 'Lab CRN', 'LabCRN'])
+                };
+            }).filter(course => course.crn && course.title);
+
+            if (coursesData.length === 0) {
+                showMessage('❌ No valid courses found. Make sure each row has at least CRN and Course Title filled in.', 'error');
+                return;
+            }
+
+            const warnings = [];
+            let tbaCount = 0;
+            let noDaysCount = 0;
+            let missingLabsCount = 0;
+
+            coursesData.forEach(course => {
+                if (!course.time || course.time.toUpperCase() === 'TBA') {
+                    tbaCount++;
+                }
+                if (!course.days || course.days === '') {
+                    noDaysCount++;
+                }
+                if (course.credits === 0) {
+                    warnings.push(`Course "${course.title}" has 0 credits`);
+                }
+                if (course.requiredLabCRN) {
+                    const labExists = coursesData.some(c => c.crn === course.requiredLabCRN);
+                    if (!labExists) {
+                        missingLabsCount++;
+                        warnings.push(`Course "${course.title}" requires lab CRN ${course.requiredLabCRN} but it's not in your file`);
+                    }
+                }
+            });
+
+            let warningMsg = '';
+            if (tbaCount > 0) {
+                warningMsg += `⚠️ ${tbaCount} course(s) have TBA times. `;
+            }
+            if (noDaysCount > 0) {
+                warningMsg += `⚠️ ${noDaysCount} course(s) have no days specified. `;
+            }
+            if (missingLabsCount > 0) {
+                warningMsg += `⚠️ ${missingLabsCount} required lab(s) are missing. `;
+            }
+
+            document.getElementById('totalCourses').textContent = coursesData.length;
+            document.getElementById('stats').style.display = 'flex';
+            document.getElementById('generateBtn').disabled = false;
+            
+            let successMsg = `✅ Successfully loaded ${coursesData.length} courses!`;
+            if (warningMsg) {
+                showMessage(successMsg + '<br>' + warningMsg, 'warning');
+            } else {
+                showMessage(successMsg, 'success');
+            }
+        }
+        
+        function parseTime(timeStr) {
+            if (!timeStr || timeStr.toUpperCase() === 'TBA' || timeStr.trim() === '') {
+                return null;
+            }
+
+            try {
+                const parts = timeStr.split('-').map(t => t.trim());
+                if (parts.length !== 2) return null;
+                
+                let [start, end] = parts;
+                
+                const convertTo24Hour = (time) => {
+                    time = time.trim();
+                    const isPM = time.toLowerCase().includes('pm');
+                    const isAM = time.toLowerCase().includes('am');
+                    
+                    time = time.replace(/am|pm/gi, '').trim();
+                    
+                    const timeParts = time.split(':');
+                    if (timeParts.length !== 2) return null;
+                    
+                    let hours = parseInt(timeParts[0]);
+                    let minutes = timeParts[1];
+                    
+                    if (isNaN(hours) || hours < 0 || hours > 23) return null;
+                    
+                    if (isPM && hours !== 12) {
+                        hours += 12;
+                    } else if (isAM && hours === 12) {
+                        hours = 0;
+                    }
+                    
+                    return `${String(hours).padStart(2, '0')}:${minutes}`;
+                };
+                
+                start = convertTo24Hour(start);
+                end = convertTo24Hour(end);
+                
+                if (!start || !end) return null;
+                
+                return { start, end };
+            } catch (e) {
+                return null;
+            }
+        }
+        
+        function parseDays(daysStr) {
+            if (!daysStr || daysStr === '') return [];
+            return daysStr.split('').filter(d => dayMap[d]);
+        }
+        
+        function hasTimeConflict(course1, course2) {
+            const days1 = parseDays(course1.days);
+            const days2 = parseDays(course2.days);
+            
+            const commonDays = days1.filter(d => days2.includes(d));
+            if (commonDays.length === 0) return false;
+            
+            const time1 = parseTime(course1.time);
+            const time2 = parseTime(course2.time);
+            
+            if (!time1 || !time2) return false;
+            
+            const start1 = time1.start.replace(':', '');
+            const end1 = time1.end.replace(':', '');
+            const start2 = time2.start.replace(':', '');
+            const end2 = time2.end.replace(':', '');
+            
+            return !(end1 <= start2 || end2 <= start1);
+        }
+        
+        function generateSchedule() {
+            const maxCredits = parseInt(document.getElementById('maxCredits').value);
+            
+            if (maxCredits < 1 || maxCredits > 30) {
+                showMessage('❌ Please enter a valid credit hour between 1 and 30.', 'error');
+                return;
+            }
+
+            let attempts = 0;
+            const maxAttempts = 200;
+            
+            showMessage('🔄 Generating schedule...', 'success');
+            
+            setTimeout(() => {
+                while (attempts < maxAttempts) {
+                    const schedule = [];
+                    const shuffled = [...coursesData].sort(() => Math.random() - 0.5);
+                    let totalCredits = 0;
+                    const usedCRNs = new Set();
+                    
+                    for (const course of shuffled) {
+                        if (usedCRNs.has(course.crn)) continue;
+                        
+                        const requiredLab = course.requiredLabCRN ? 
+                            coursesData.find(c => c.crn === course.requiredLabCRN) : null;
+                        
+                        const potentialCredits = totalCredits + course.credits + (requiredLab ? requiredLab.credits : 0);
+                        
+                        if (potentialCredits > maxCredits) continue;
+                        
+                        let hasConflict = false;
+                        for (const scheduled of schedule) {
+                            if (hasTimeConflict(course, scheduled)) {
+                                hasConflict = true;
+                                break;
+                            }
+                            if (requiredLab && hasTimeConflict(requiredLab, scheduled)) {
+                                hasConflict = true;
+                                break;
+                            }
+                        }
+                        
+                        if (!hasConflict) {
+                            schedule.push(course);
+                            usedCRNs.add(course.crn);
+                            totalCredits += course.credits;
+                            
+                            if (requiredLab) {
+                                schedule.push(requiredLab);
+                                usedCRNs.add(requiredLab.crn);
+                                totalCredits += requiredLab.credits;
+                            }
+                        }
+                    }
+                    
+                    if (schedule.length > 0) {
+                        currentSchedule = schedule;
+                        displaySchedule(schedule, totalCredits);
+                        document.getElementById('regenerateBtn').disabled = false;
+                        showMessage('✅ Schedule generated successfully!', 'success');
+                        return;
+                    }
+                    
+                    attempts++;
+                }
+                
+                showMessage('❌ Could not generate a valid schedule after ' + maxAttempts + ' attempts. Try: 1) Increasing max credits, 2) Removing some courses with time conflicts, 3) Check if required labs have valid times.', 'error');
+            }, 100);
+        }
+        
+        function displaySchedule(schedule, totalCredits) {
+            document.getElementById('scheduleContainer').style.display = 'block';
+            document.getElementById('currentCredits').textContent = totalCredits;
+            document.getElementById('coursesSelected').textContent = schedule.length;
+            document.getElementById('scheduleCredits').textContent = totalCredits + ' Credits';
+            
+            const courseListDiv = document.getElementById('courseList');
+            courseListDiv.innerHTML = '';
+            
+            let tbaCourses = [];
+            let scheduledCourses = [];
+            
+            schedule.forEach((course, index) => {
+                const time = parseTime(course.time);
+                if (!time || course.time.toUpperCase() === 'TBA' || course.time === '') {
+                    tbaCourses.push({course, index});
+                } else {
+                    scheduledCourses.push({course, index});
+                }
+            });
+            
+            scheduledCourses.forEach(({course, index}) => {
+                const div = document.createElement('div');
+                div.className = 'course-item';
+                div.style.borderLeftColor = colors[index % colors.length];
+                div.innerHTML = `
+                    <div>
+                        <div class="course-name">${course.title}</div>
+                        <div class="course-details">CRN: ${course.crn} • ${course.days} • ${course.time} • ${course.location}</div>
+                    </div>
+                    <div class="course-credits">${course.credits} CR</div>
+                `;
+                courseListDiv.appendChild(div);
+            });
+            
+            if (tbaCourses.length > 0) {
+                const tbaHeader = document.createElement('h3');
+                tbaHeader.textContent = '⚠️ Courses with TBA Times';
+                tbaHeader.style.marginTop = '20px';
+                tbaHeader.style.color = '#ff6b6b';
+                courseListDiv.appendChild(tbaHeader);
+                
+                const tbaNote = document.createElement('p');
+                tbaNote.textContent = 'These courses are included in your credits but not shown on the calendar since times are not yet announced.';
+                tbaNote.style.color = '#666';
+                tbaNote.style.fontSize = '0.9em';
+                tbaNote.style.marginBottom = '15px';
+                courseListDiv.appendChild(tbaNote);
+                
+                tbaCourses.forEach(({course, index}) => {
+                    const div = document.createElement('div');
+                    div.className = 'course-item';
+                    div.style.borderLeftColor = '#ff6b6b';
+                    div.style.background = '#fff5f5';
+                    div.innerHTML = `
+                        <div>
+                            <div class="course-name">${course.title}</div>
+                            <div class="course-details">CRN: ${course.crn} • Time/Day TBA • ${course.location}</div>
+                        </div>
+                        <div class="course-credits">${course.credits} CR</div>
+                    `;
+                    courseListDiv.appendChild(div);
+                });
+            }
+            
+            displayCalendar(scheduledCourses.map(c => c.course));
+            
+            window.scrollTo({
+                top: document.getElementById('scheduleContainer').offsetTop - 20,
+                behavior: 'smooth'
+            });
+        }
+        
+        function displayCalendar(schedule) {
+            const calendarEl = document.getElementById('calendar');
+            calendarEl.innerHTML = '';
+            
+            const events = [];
+            
+            schedule.forEach((course, index) => {
+                const days = parseDays(course.days);
+                const time = parseTime(course.time);
+                
+                if (!time || days.length === 0) {
+                    return;
+                }
+                
+                const color = colors[index % colors.length];
+                
+                days.forEach(dayCode => {
+                    events.push({
+                        title: course.title,
+                        daysOfWeek: [dayMap[dayCode]],
+                        startTime: time.start,
+                        endTime: time.end,
+                        backgroundColor: color,
+                        borderColor: color,
+                        extendedProps: {
+                            location: course.location,
+                            credits: course.credits,
+                            crn: course.crn
+                        }
+                    });
+                });
+            });
+            
+            if (events.length === 0) {
+                calendarEl.innerHTML = '<div style="padding: 40px; text-align: center; color: #999; background: #f9f9f9; border-radius: 10px;"><h3>📅 No scheduled courses to display</h3><p>All selected courses have TBA times or invalid day/time data</p></div>';
+                return;
+            }
+            
+            calendar = new FullCalendar.Calendar(calendarEl, {
+                initialView: 'timeGridWeek',
+                headerToolbar: {
+                    left: '',
+                    center: 'title',
+                    right: ''
+                },
+                allDaySlot: false,
+                slotMinTime: '07:00:00',
+                slotMaxTime: '22:00:00',
+                slotDuration: '00:30:00',
+                weekends: false,
+                dayHeaderFormat: { weekday: 'long' },
+                height: 'auto',
+                events: events,
+                eventClick: function(info) {
+                    alert(
+                        info.event.title + '\n' +
+                        'CRN: ' + info.event.extendedProps.crn + '\n' +
+                        'Location: ' + info.event.extendedProps.location + '\n' +
+                        'Credits: ' + info.event.extendedProps.credits
+                    );
+                }
+            });
+            
+            calendar.render();
+        }
+        
+        function showMessage(msg, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = type;
+            messageDiv.innerHTML = msg;
+            messageDiv.style.display = 'block';
+            
+            if (type === 'success' && !msg.includes('Generating')) {
+                setTimeout(() => {
+                    messageDiv.style.display = 'none';
+                }, 5000);
+            }
+        }
+    </script>
+</body>
+</html>
